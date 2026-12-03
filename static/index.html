@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f13">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icone.svg">
+<title>Conversor</title>
+<style>
+  :root { --fundo:#0e0f13; --card:#181a21; --borda:#2a2d37; --texto:#eceef3; --fraco:#8b90a0; --mp3:#7c5cff; --mp4:#ff4d6d; --ok:#3ddc97; --erro:#ff6b6b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100dvh; background:var(--fundo); color:var(--texto);
+         font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         display:flex; justify-content:center; padding:24px 16px calc(24px + env(safe-area-inset-bottom)); }
+  main { width:100%; max-width:460px; }
+  h1 { font-size:26px; margin:8px 0 4px; }
+  .sub { color:var(--fraco); margin:0 0 22px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:18px; padding:16px; }
+  .campo { position:relative; }
+  input { width:100%; padding:16px 44px 16px 14px; font-size:16px; color:var(--texto);
+          background:#0f1116; border:1px solid var(--borda); border-radius:12px; outline:none; }
+  input:focus { border-color:#4a4f60; }
+  .limpar { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:34px; height:34px;
+            border:0; border-radius:8px; background:transparent; color:var(--fraco); font-size:20px; display:none; }
+  .redes { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 16px; }
+  .rede { font-size:12px; padding:4px 10px; border-radius:99px; border:1px solid var(--borda); color:var(--fraco); }
+  .rede.ativa { color:var(--texto); border-color:var(--texto); }
+  .botoes { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button.fmt { border:0; border-radius:14px; padding:18px 10px; font-size:18px; font-weight:700; color:#fff; }
+  button.fmt small { display:block; font-weight:400; font-size:12px; opacity:.8; margin-top:2px; }
+  #b-mp3 { background:var(--mp3); } #b-mp4 { background:var(--mp4); }
+  button:disabled { opacity:.45; }
+  #status { margin-top:16px; display:none; }
+  .titulo { font-weight:600; margin-bottom:8px; word-break:break-word; }
+  .etapa { color:var(--fraco); font-size:14px; margin-bottom:8px; }
+  .barra { height:8px; background:#0f1116; border-radius:99px; overflow:hidden; }
+  .barra div { height:100%; width:0; background:linear-gradient(90deg,var(--mp3),var(--mp4)); transition:width .3s; }
+  .baixar { display:none; margin-top:14px; text-align:center; text-decoration:none; color:#06140d;
+            background:var(--ok); padding:16px; border-radius:14px; font-weight:700; font-size:17px; }
+  .erro { color:var(--erro); }
+  #historico { margin-top:22px; }
+  #historico h2 { font-size:14px; color:var(--fraco); font-weight:600; margin:0 0 8px; }
+  .item { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--borda);
+          border-radius:12px; margin-bottom:8px; text-decoration:none; color:var(--texto); }
+  .item span.tag { font-size:11px; font-weight:700; padding:3px 7px; border-radius:6px; color:#fff; }
+  .item .nome { flex:1; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rodape { color:var(--fraco); font-size:12px; text-align:center; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Conversor</h1>
+  <p class="sub">Cole o link e escolha MP3 ou MP4.</p>
+
+  <div class="card">
+    <div class="campo">
+      <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://..." aria-label="Link do vídeo">
+      <button class="limpar" id="limpar" aria-label="Limpar">×</button>
+    </div>
+    <div class="redes">
+      <span class="rede" data-r="yt">YouTube</span>
+      <span class="rede" data-r="ig">Instagram</span>
+      <span class="rede" data-r="fb">Facebook</span>
+      <span class="rede" data-r="x">X / Twitter</span>
+    </div>
+    <div class="botoes">
+      <button class="fmt" id="b-mp3">MP3<small>só o áudio</small></button>
+      <button class="fmt" id="b-mp4">MP4<small>vídeo</small></button>
+    </div>
+
+    <div id="status">
+      <div class="titulo" id="titulo"></div>
+      <div class="etapa" id="etapa"></div>
+      <div class="barra"><div id="barra"></div></div>
+      <a class="baixar" id="baixar">Salvar no celular</a>
+    </div>
+  </div>
+
+  <div id="historico"></div>
+  <p class="rodape">Os arquivos ficam disponíveis por 1 hora.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const campo = $("url");
+const redes = {
+  yt: /(^|\.)(youtube\.com|youtu\.be)$/, ig: /(^|\.)instagram\.com$/,
+  fb: /(^|\.)(facebook\.com|fb\.watch|fb\.com)$/, x: /(^|\.)(twitter\.com|x\.com)$/,
+};
+let historico = JSON.parse(sessionStorage.getItem("hist") || "[]");
+
+function redeDoLink(txt) {
+  try { const h = new URL(txt.trim()).hostname.toLowerCase();
+        return Object.keys(redes).find(k => redes[k].test(h)) || null; }
+  catch { return null; }
+}
+
+function atualizarCampo() {
+  // pega o link mesmo se colarem um texto junto ("olha isso https://...")
+  const m = campo.value.match(/https?:\/\/\S+/);
+  if (m && m[0] !== campo.value) campo.value = m[0];
+  const r = redeDoLink(campo.value);
+  document.querySelectorAll(".rede").forEach(el => el.classList.toggle("ativa", el.dataset.r === r));
+  $("limpar").style.display = campo.value ? "block" : "none";
+  $("b-mp3").disabled = $("b-mp4").disabled = !r;
+}
+campo.addEventListener("input", atualizarCampo);
+$("limpar").onclick = () => { campo.value = ""; atualizarCampo(); campo.focus(); };
+
+function mostrar({ titulo = "", etapa = "", progresso = 0, erro = false }) {
+  $("status").style.display = "block";
+  $("titulo").textContent = titulo;
+  $("etapa").textContent = etapa;
+  $("etapa").className = "etapa" + (erro ? " erro" : "");
+  $("barra").style.width = progresso + "%";
+}
+
+async function converter(formato) {
+  const url = campo.value.trim();
+  $("b-mp3").disabled = $("b-mp4").disabled = true;
+  $("baixar").style.display = "none";
+  mostrar({ etapa: "Começando..." });
+  try {
+    const r = await fetch("/api/baixar", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ url, formato }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || "Falhou.");
+    await acompanhar(d.id, formato);
+  } catch (e) {
+    mostrar({ etapa: e.message, erro: true });
+  } finally {
+    atualizarCampo();
+  }
+}
+
+async function acompanhar(id, formato) {
+  while (true) {
+    await new Promise(r => setTimeout(r, 800));
+    const r = await fetch("/api/status/" + id);
+    if (!r.ok) throw new Error("A tarefa sumiu. Tente de novo.");
+    const s = await r.json();
+    if (s.estado === "erro") throw new Error(s.erro || "Deu erro.");
+    const etapa = s.etapa === "Baixando" ? `Baixando... ${s.progresso}%` : s.etapa + (s.estado === "pronto" ? "!" : "...");
+    mostrar({ titulo: s.titulo || "", etapa, progresso: s.progresso });
+    if (s.estado === "pronto") {
+      const link = "/api/arquivo/" + id;
+      $("baixar").href = link;
+      $("baixar").style.display = "block";
+      location.href = link; // já começa a salvar
+      historico.unshift({ link, nome: s.nome, formato });
+      historico = historico.slice(0, 10);
+      sessionStorage.setItem("hist", JSON.stringify(historico));
+      desenharHistorico();
+      return;
+    }
+  }
+}
+
+function desenharHistorico() {
+  const box = $("historico");
+  box.replaceChildren();
+  if (!historico.length) return;
+  const h = document.createElement("h2"); h.textContent = "Recentes"; box.append(h);
+  for (const it of historico) {
+    const a = document.createElement("a"); a.className = "item"; a.href = it.link;
+    const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = it.formato.toUpperCase();
+    tag.style.background = it.formato === "mp3" ? "var(--mp3)" : "var(--mp4)";
+    const nome = document.createElement("span"); nome.className = "nome"; nome.textContent = it.nome;
+    a.append(tag, nome); box.append(a);
+  }
+}
+
+$("b-mp3").onclick = () => converter("mp3");
+$("b-mp4").onclick = () => converter("mp4");
+atualizarCampo();
+desenharHistorico();
+</script>
+</body>
+</html>
