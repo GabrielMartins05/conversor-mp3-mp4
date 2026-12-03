@@ -5,6 +5,7 @@ Roda no PC e é usado pelo celular na mesma rede Wi-Fi.
 import os
 import shutil
 import socket
+import subprocess
 import threading
 import time
 import uuid
@@ -182,6 +183,17 @@ def ip_local():
         s.close()
 
 
+def ip_tailscale():
+    exe = shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale.exe"
+    if not os.path.exists(exe):
+        return None
+    try:
+        saida = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True, timeout=5)
+        return saida.stdout.strip().splitlines()[0] if saida.returncode == 0 and saida.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 if __name__ == "__main__":
     shutil.rmtree(PASTA_TMP, ignore_errors=True)
     os.makedirs(PASTA_TMP, exist_ok=True)
@@ -189,7 +201,12 @@ if __name__ == "__main__":
     if not FFMPEG:
         print("AVISO: ffmpeg não encontrado, a conversão para MP3 não vai funcionar.")
     print("\n  Conversor ligado!")
-    print(f"  No celular (mesmo Wi-Fi), abra:  http://{ip_local()}:{PORTA}")
+    print(f"  Em casa (mesmo Wi-Fi):        http://{ip_local()}:{PORTA}")
+    ts = ip_tailscale()
+    if ts:
+        print(f"  Fora de casa (Tailscale):     http://{ts}:{PORTA}")
+    else:
+        print("  Fora de casa: instale o Tailscale no PC e no celular (veja o README).")
     print("  Para desligar, feche esta janela.\n")
     from waitress import serve  # servidor estável para uso contínuo
     serve(app, host="0.0.0.0", port=PORTA, threads=8)

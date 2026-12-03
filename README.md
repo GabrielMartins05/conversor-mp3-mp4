@@ -17,6 +17,17 @@ Roda no próprio PC e é usado pelo navegador do celular, na mesma rede Wi-Fi, s
 
 Os arquivos ficam disponíveis por 1 hora e depois são apagados.
 
+## Usar fora de casa (4G)
+
+Com o [Tailscale](https://tailscale.com/download), que é gratuito, o celular acessa o PC de qualquer lugar por uma rede particular. Assim, só os seus aparelhos conseguem abrir o conversor.
+
+1. Instale o Tailscale no PC e no celular e entre com a **mesma conta** nos dois.
+2. Execute `liberar-celular.bat` como administrador. Se você já tinha executado antes, execute de novo.
+3. Abra o `iniciar.bat`. Ele mostra o endereço "Fora de casa", algo como `http://100.x.x.x:5000`.
+4. No celular, deixe o Tailscale ligado e abra esse endereço.
+
+O PC precisa estar ligado com o `iniciar.bat` aberto.
+
 ## Observações
 
 - Posts privados ou que exigem login não são baixados.
